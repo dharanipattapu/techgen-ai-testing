@@ -1,4 +1,5 @@
 import io
+import os
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
  
@@ -9,7 +10,7 @@ from ai_model import (
     validate_code_logic,
 )
 from file_parser import extract_text_from_pdf
-from pdf_generator import create_pdf
+from pdf_generator import create_pdf, create_results_pdf
 from email_sender import send_email
 from test_executor import execute_tests
  
@@ -273,6 +274,57 @@ def email():
         return jsonify({"error": str(e)}), 500
  
  
+# ── EXECUTION REPORT: PDF DOWNLOAD ─────────────────────────────────────────────
+def _merge_steps_expected(results, test_cases):
+    """Attach steps/expected from the original test cases (matched by title)."""
+    by_title = {str(t.get("title", "")).strip(): t for t in (test_cases or [])}
+    merged = []
+    for r in results:
+        t = by_title.get(str(r.get("title", "")).strip(), {})
+        merged.append({**r, "steps": t.get("steps", ""), "expected": t.get("expected", "")})
+    return merged
+
+
+@app.route('/download-results-pdf', methods=['POST'])
+def download_results_pdf():
+    data = request.get_json()
+    if not data or not data.get("results"):
+        return jsonify({"error": "Missing 'results' field"}), 400
+    try:
+        results = _merge_steps_expected(data["results"], data.get("test_cases"))
+        pdf_bytes = create_results_pdf(results, data.get("summary", {}))
+        return send_file(
+            io.BytesIO(pdf_bytes),
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name='execution_report.pdf'
+        )
+    except Exception as e:
+        return jsonify({"error": f"PDF generation failed: {str(e)}"}), 500
+
+
+# ── EXECUTION REPORT: EMAIL ────────────────────────────────────────────────────
+@app.route('/send-results-email', methods=['POST'])
+def send_results_email():
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "No data provided"}), 400
+    receiver = data.get("email", "").strip()
+    if not receiver:
+        return jsonify({"error": "Missing recipient email"}), 400
+    if not data.get("results"):
+        return jsonify({"error": "No execution results provided"}), 400
+    try:
+        results = _merge_steps_expected(data["results"], data.get("test_cases"))
+        pdf_bytes = create_results_pdf(results, data.get("summary", {}))
+        send_email(receiver, pdf_bytes,
+                   subject="Test Execution Report",
+                   filename="execution_report.pdf")
+        return jsonify({"message": f"Execution report sent to {receiver}"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 # ── HELPERS ────────────────────────────────────────────────────────────────────
 import json as _json
  
@@ -281,5 +333,4 @@ def json_parse(s):
  
  
 if __name__ == '__main__':
-    app.run(debug=True)
-    
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")

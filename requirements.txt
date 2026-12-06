@@ -1,6 +1,6 @@
 flask
 flask-cors
-anthropic
+groq
 pypdf
 reportlab
- 
+chromadb

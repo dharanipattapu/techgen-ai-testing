@@ -200,11 +200,38 @@ def generate_test_cases_from_code(files: dict) -> list:
     )
  
  
+DIRECT_LIMIT = 8000   # documents up to this size fit in the prompt, no retrieval needed
+
+
 def generate_test_cases_from_pdf(text: str) -> list:
-    """Generate test cases from PDF-extracted requirements text."""
+    """
+    Generate test cases from PDF-extracted requirements text.
+
+    - Short documents (<= DIRECT_LIMIT chars): sent to the LLM directly.
+    - Long documents: RAG. Chunk -> embed -> vector DB (Chroma) -> retrieve the
+      most relevant chunks -> LLM. This avoids silently dropping everything after
+      the first 8000 characters.
+    - If the RAG step fails for any reason, fall back to the old truncation so
+      the feature never breaks.
+    """
     if not text or not text.strip():
         return []
     text = _clean(text)
+
+    if len(text) > DIRECT_LIMIT:
+        try:
+            from rag_store import build_context
+            context, stats = build_context(text)
+            if context:
+                print(f"[RAG] {stats['retrieved_chunks']}/{stats['total_chunks']} chunks retrieved")
+                return _call_groq(
+                    _SYSTEM_PDF,
+                    "Relevant excerpts retrieved from a longer requirements document "
+                    f"to generate test cases for:\n\n{context}"
+                )
+        except Exception as e:
+            print(f"[RAG] failed, falling back to truncation: {e}")
+
     return _call_groq(
         _SYSTEM_PDF,
         f"Requirements document to generate test cases for:\n\n{text[:8000]}"

@@ -81,11 +81,12 @@ into structured, high-quality test cases.
 * PDF Processing (pypdf)
 * Report Generation (reportlab)
 
-### Frontend
-
-* HTML5
-* CSS3
-* JavaScript (Vanilla)
+### 🔹 RAG for Long SRS Documents
+- SRS text ≤ 8000 chars → sent directly to the LLM
+- Longer documents → chunked (1000 chars, 150 overlap), embedded
+  (all-MiniLM-L6-v2) and stored in ChromaDB; the most relevant chunks
+  are retrieved for the LLM, so requirements are not lost to truncation
+- Falls back to truncation if retrieval fails
 
 ---
 

@@ -44,6 +44,7 @@ def _call_groq(system_prompt: str, user_content: str) -> list:
     response = client.chat.completions.create(
         model=MODEL,
         max_tokens=4096,
+        temperature=0.2,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user",   "content": user_content}
@@ -275,6 +276,7 @@ def validate_code_logic(files: dict) -> list:
     response = client.chat.completions.create(
         model=MODEL,
         max_tokens=2048,
+        temperature=0.0,
         messages=[
             {"role": "system", "content": _SYSTEM_LOGIC_VALIDATOR},
             {"role": "user",   "content": f"Review this code for logic errors:\n\n{combined}"}

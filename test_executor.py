@@ -119,6 +119,7 @@ def _analyze_batch(test_cases: list, code_context: str) -> list:
     response = client.chat.completions.create(
         model=MODEL,
         max_tokens=4096,
+        temperature=0.0,
         messages=[
             {"role": "system", "content": _SYSTEM_EXECUTOR},
             {"role": "user",   "content": user_content},
